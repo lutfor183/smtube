@@ -179,6 +179,12 @@ Mix cannot be loaded.
 * No retry loops, background polling or persistent database are used.
 * No cookies are stored or sent.
 
+## Prebuilt binary
+
+A Linux x86_64 build is attached to the fork release:
+
+<https://github.com/lutfor183/smtube/releases/tag/native-2026.11.27>
+
 ## Build on Ubuntu / Zorin OS
 
 ```sh
