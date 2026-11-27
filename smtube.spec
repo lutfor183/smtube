@@ -21,19 +21,12 @@ BuildRequires:  qt5-qttools-devel
 %endif
 BuildRequires:  desktop-file-utils
 BuildRequires:  gcc-c++
-BuildRequires:  pkgconfig(Qt5Concurrent)
 BuildRequires:  pkgconfig(Qt5Core)
-BuildRequires:  pkgconfig(Qt5DBus)
 BuildRequires:  pkgconfig(Qt5Gui)
 BuildRequires:  pkgconfig(Qt5Network)
-BuildRequires:  pkgconfig(Qt5PrintSupport)
-BuildRequires:  pkgconfig(Qt5Sql)
-BuildRequires:  pkgconfig(Qt5WebKitWidgets)
 BuildRequires:  pkgconfig(Qt5Widgets)
-BuildRequires:  pkgconfig(Qt5Xml)
 
 Requires:       smplayer
-%{?_qt4_version:Requires: qt4%{?_isa} >= %{_qt4_version}}
 
 %description
 This is a YouTube browser for SMPlayer. You can browse, search

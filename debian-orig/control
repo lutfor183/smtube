@@ -4,13 +4,12 @@ Priority: extra
 Maintainer: Ricardo Villalba <ricardo@smplayer.info>
 Standards-Version: 3.9.7
 Homepage: http://smtube.sourceforge.net/
-Build-Depends: debhelper (>= 9), libqt4-dev, libqtwebkit-dev
-#Build-Depends: debhelper (>= 9), qtbase5-dev, qt5-qmake, qtscript5-dev, qttools5-dev-tools, libqt5webkit5-dev, qt5-default | nano
+Build-Depends: debhelper (>= 9), qtbase5-dev, qt5-qmake, qttools5-dev-tools
 
 Package: smtube
 Architecture: any
 Depends: ${shlibs:Depends}, ${misc:Depends}, smplayer (>= 0.7.0) | mplayer | mpv | vlc | dragonplayer | totem | gnome-mplayer
-Recommends: youtube-dl, python-is-python2 | python-is-python3
+Recommends: yt-dlp | youtube-dl
 Description: YouTube browser for SMPlayer
  This is a YouTube browser for SMPlayer. You can browse, search
  and play YouTube videos.

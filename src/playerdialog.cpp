@@ -18,7 +18,6 @@
 
 #include "playerdialog.h"
 #include "players.h"
-#include "retrieveyoutubeurl.h"
 
 PlayerDialog::PlayerDialog(QWidget * parent, Qt::WindowFlags f)
     : QDialog(parent, f) 
@@ -30,14 +29,6 @@ PlayerDialog::PlayerDialog(QWidget * parent, Qt::WindowFlags f)
 	media_combo->addItem( tr("Audio"), Player::Audio );
 	media_combo->addItem( tr("Video and audio"), Player::VideoAudio );
 
-	resolution_combo->addItem( tr("Default"), -1 );
-	resolution_combo->addItem( "240p", RetrieveYoutubeUrl::R240p );
-	resolution_combo->addItem( "360p", RetrieveYoutubeUrl::R360p );
-	resolution_combo->addItem( "480p", RetrieveYoutubeUrl::R480p );
-	resolution_combo->addItem( "720p", RetrieveYoutubeUrl::R720p );
-	resolution_combo->addItem( "1080p", RetrieveYoutubeUrl::R1080p );
-
-	connect(streamingsites_check, SIGNAL(toggled(bool)), this, SLOT(streamingSitesChanged(bool)));
 }
 
 PlayerDialog::~PlayerDialog() {
@@ -69,12 +60,6 @@ void PlayerDialog::setMedia(int m) {
 	media_combo->setCurrentIndex(i);
 }
 
-void PlayerDialog::setResolution(int r) {
-	int i = resolution_combo->findData(r);
-	if (i == -1) i = 0;
-	resolution_combo->setCurrentIndex(i);
-}
-
 QString PlayerDialog::name() {
 	return name_edit->text();
 }
@@ -96,18 +81,7 @@ bool PlayerDialog::supportOnlineTV() {
 }
 
 int PlayerDialog::media() {
-	int i = media_combo->currentIndex();
-	return media_combo->itemData(i).toInt();
-}
-
-int PlayerDialog::resolution() {
-	int i = resolution_combo->currentIndex();
-	return resolution_combo->itemData(i).toInt();
-}
-
-void PlayerDialog::streamingSitesChanged(bool b) {
-	resolution_label->setEnabled(!b);
-	resolution_combo->setEnabled(!b);
+	return media_combo->itemData(media_combo->currentIndex()).toInt();
 }
 
 #include "moc_playerdialog.cpp"

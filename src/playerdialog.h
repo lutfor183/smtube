@@ -37,7 +37,6 @@ public:
 	void setSupportStreamingSites(bool b);
 	void setSupportOnlineTV(bool b);
 	void setMedia(int m);
-	void setResolution(int r);
 
 	QString name();
 	QString binary();
@@ -45,10 +44,7 @@ public:
 	bool supportStreamingSites();
 	bool supportOnlineTV();
 	int media();
-	int resolution();
 
-protected slots:
-	void streamingSitesChanged(bool);
 };
 
 #endif

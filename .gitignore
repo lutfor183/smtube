@@ -1,0 +1,16 @@
+# qmake / in-source build output
+build/
+src/Makefile
+src/smtube
+src/.moc/
+src/.obj/
+src/.ui/
+src/*.o
+src/moc_*.cpp
+src/translations/*.qm
+
+# test build output
+tests/.build/
+tests/build/
+tests/gui-build/
+tests/build-stamp

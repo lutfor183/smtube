@@ -31,10 +31,6 @@
 #include "players.h"
 #endif
 
-#ifdef USE_SITES
-#include "sites.h"
-#endif
-
 class ConfigDialog : public QDialog, public Ui::ConfigDialog
 {
 	Q_OBJECT
@@ -42,11 +38,6 @@ class ConfigDialog : public QDialog, public Ui::ConfigDialog
 public:
 	ConfigDialog( QWidget * parent = 0, Qt::WindowFlags f = QFlag(0) );
 	~ConfigDialog();
-
-#ifdef SELECT_RESOLUTION
-	void setPlaybackResolution(int resolution);
-	int playbackResolution();
-#endif
 
 #ifdef D_BUTTON
 	void setAddDownloadButton(bool b);
@@ -64,19 +55,6 @@ public:
 #ifdef STYLE_SWITCHING
 	void setStyle(const QString & style);
 	QString style();
-#endif
-
-#ifdef USE_SITES
-	void setSites(QList<Site> list);
-	QList<Site> sites() { return site_list; }
-
-	void setCurrentSite(const QString & name);
-	QString currentSite();
-#endif
-
-#ifdef USE_YT_DL
-	void setYtdlBin(const QString & path);
-	QString ytdlBin();
 #endif
 
 #ifdef USE_PLAYERS
@@ -97,18 +75,6 @@ protected slots:
 
 protected:
 	QList<Player> default_players;
-#endif
-
-#ifdef USE_SITES
-protected slots:
-	void on_edit_site_button_clicked();
-	void on_add_site_button_clicked();
-	void on_delete_site_button_clicked();
-
-protected:
-	int find_site(const QString & name);
-	void refreshSitesCombo();
-	QList<Site> site_list;
 #endif
 
 #ifdef FONT_CHANGE

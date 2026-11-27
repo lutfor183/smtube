@@ -1,0 +1,2 @@
+#!/bin/sh
+printf '%s\n' "$@" >> "$SMTUBE_PLAYER_LOG"

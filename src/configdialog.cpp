@@ -22,13 +22,7 @@
 #include <QFontDialog>
 #include <QStyleFactory>
 #include <QDebug>
-#include "filechooser.h"
-#include "retrieveyoutubeurl.h"
 #include "playerdialog.h"
-
-#ifdef USE_SITES
-#include "sitedialog.h"
-#endif
 
 #if QT_VERSION >= 0x050000
 #include "myscroller.h"
@@ -40,7 +34,6 @@
 #define COL_STREAMINGSITES 3
 #define COL_ONLINETV 4
 #define COL_MEDIA 5
-#define COL_QUALITY 6
 
 ConfigDialog::ConfigDialog(QWidget * parent, Qt::WindowFlags f)
     : QDialog(parent, f) 
@@ -58,15 +51,6 @@ ConfigDialog::ConfigDialog(QWidget * parent, Qt::WindowFlags f)
 	tabs->removeTab(find_tab("players_tab"));
 #endif
 
-#ifdef SELECT_RESOLUTION
-	playback_resolution_combo->addItem( "240p", RetrieveYoutubeUrl::R240p );
-	playback_resolution_combo->addItem( "360p", RetrieveYoutubeUrl::R360p );
-	playback_resolution_combo->addItem( "480p", RetrieveYoutubeUrl::R480p );
-	playback_resolution_combo->addItem( "720p", RetrieveYoutubeUrl::R720p );
-	playback_resolution_combo->addItem( "1080p", RetrieveYoutubeUrl::R1080p );
-#else
-	playback_group->hide();
-#endif
 
 #ifdef D_BUTTON
 	external_download_combo->addItem("http://9xbuddy.com/download?url=%YT_URL%");
@@ -86,13 +70,7 @@ ConfigDialog::ConfigDialog(QWidget * parent, Qt::WindowFlags f)
 	style_combo->hide();
 #endif
 
-#ifndef USE_SITES
-	sites_group->hide();
-#endif
 
-#ifndef USE_YT_DL
-	youtube_app_group->hide();
-#endif
 
 #ifndef FONT_CHANGE
 	font_label->hide();
@@ -100,7 +78,7 @@ ConfigDialog::ConfigDialog(QWidget * parent, Qt::WindowFlags f)
 	change_font_button->hide();
 #endif
 
-#if !defined(SELECT_RESOLUTION) && !defined(D_BUTTON) && !defined(USE_SITES)
+#if !defined(D_BUTTON)
 	tabs->removeTab(find_tab("general_tab"));
 #endif
 
@@ -120,17 +98,6 @@ int ConfigDialog::find_tab(const QString & object_name) {
 	}
 	return -1;
 }
-
-#ifdef SELECT_RESOLUTION
-void ConfigDialog::setPlaybackResolution(int resolution) {
-	playback_resolution_combo->setCurrentIndex(playback_resolution_combo->findData(resolution));
-}
-
-int ConfigDialog::playbackResolution() {
-	int index = playback_resolution_combo->currentIndex();
-	return playback_resolution_combo->itemData(index).toInt();
-}
-#endif
 
 #ifdef D_BUTTON
 void ConfigDialog::setAddDownloadButton(bool b) {
@@ -157,80 +124,6 @@ QString ConfigDialog::externalDownloadUrl() {
 }
 #endif
 
-#ifdef USE_SITES
-void ConfigDialog::setSites(QList<Site> list) {
-	site_list = list;
-	refreshSitesCombo();
-}
-
-void ConfigDialog::refreshSitesCombo() {
-	QString current = sites_combo->currentText();
-	sites_combo->clear();
-	for (int n = 0; n < site_list.count(); n++) {
-		if (site_list[n].isVisible()) {
-			sites_combo->addItem(site_list[n].name());
-		}
-	}
-	setCurrentSite(current);
-
-	delete_site_button->setEnabled(sites_combo->count() > 1);
-}
-
-void ConfigDialog::setCurrentSite(const QString & name) {
-	int index = sites_combo->findText(name);
-	if (index == -1) index = 0;
-	sites_combo->setCurrentIndex(index);
-}
-
-QString ConfigDialog::currentSite() {
-	return sites_combo->currentText();
-}
-
-int ConfigDialog::find_site(const QString & name) {
-	for (int n = 0; n < site_list.count(); n++) {
-		if (site_list[n].name() == name) {
-			return n;
-		}
-	}
-	return -1;
-}
-
-void ConfigDialog::on_edit_site_button_clicked() {
-	qDebug("ConfigDialog::on_edit_site_button_clicked");
-
-	int index = find_site(sites_combo->currentText());
-	if (index != -1) {
-		SiteDialog d(this);
-		d.setSite(site_list[index]);
-
-		if (d.exec() == QDialog::Accepted) {
-			site_list[index] = d.site();
-			refreshSitesCombo();
-		}
-	}
-}
-
-void ConfigDialog::on_add_site_button_clicked() {
-	qDebug("ConfigDialog::on_add_site_button_clicked");
-
-	SiteDialog d(this);
-	if (d.exec() == QDialog::Accepted) {
-		site_list << d.site();
-		refreshSitesCombo();
-	}
-}
-
-void ConfigDialog::on_delete_site_button_clicked() {
-	qDebug("ConfigDialog::on_delete_site_button_clicked");
-
-	if (sites_combo->count() > 1) {
-		int index = find_site(sites_combo->currentText());
-		if (index != -1) site_list[index].setVisible(false);
-		refreshSitesCombo();
-	}
-}
-#endif
-
 #ifdef USE_PLAYERS
 void ConfigDialog::setPlayers(QList<Player> list) {
 	qDebug() << "ConfigDialog::setPlayers:" << list.count();
@@ -244,7 +137,6 @@ void ConfigDialog::setPlayers(QList<Player> list) {
 		i->setData(Qt::UserRole + COL_STREAMINGSITES, list[n].supportStreamingSites());
 		i->setData(Qt::UserRole + COL_ONLINETV, list[n].supportOnlineTV());
 		i->setData(Qt::UserRole + COL_MEDIA, list[n].supportedMedia());
-		i->setData(Qt::UserRole + COL_QUALITY, list[n].preferredResolution());
 
 		table->addItem(i);
 	}
@@ -263,10 +155,9 @@ QList<Player> ConfigDialog::players() {
 		bool support_streaming_sites = i->data(Qt::UserRole + COL_STREAMINGSITES).toBool();
 		bool support_online_tv = i->data(Qt::UserRole + COL_ONLINETV).toBool();
 		int supported_media = i->data(Qt::UserRole + COL_MEDIA).toInt();
-		int quality = i->data(Qt::UserRole + COL_QUALITY).toInt();
 
 		if (!name.isEmpty() && !binary.isEmpty()) {
-			list << Player(name, binary, params, support_streaming_sites, support_online_tv, (Player::Media) supported_media, quality);
+			list << Player(name, binary, params, support_streaming_sites, support_online_tv, (Player::Media) supported_media);
 		}
 	}
 
@@ -289,7 +180,6 @@ void ConfigDialog::editCurrentItem() {
 	bool support_streaming_sites = i->data(Qt::UserRole + COL_STREAMINGSITES).toBool();
 	bool support_online_tv = i->data(Qt::UserRole + COL_ONLINETV).toBool();
 	int supported_media = i->data(Qt::UserRole + COL_MEDIA).toInt();
-	int quality = i->data(Qt::UserRole + COL_QUALITY).toInt();
 
 	PlayerDialog d(this);
 	d.setName(name);
@@ -298,7 +188,6 @@ void ConfigDialog::editCurrentItem() {
 	d.setSupportStreamingSites(support_streaming_sites);
 	d.setSupportOnlineTV(support_online_tv);
 	d.setMedia(supported_media);
-	d.setResolution(quality);
 
 	if (d.exec() == QDialog::Accepted) {
 		i->setText(d.name());
@@ -308,7 +197,6 @@ void ConfigDialog::editCurrentItem() {
 		i->setData(Qt::UserRole + COL_STREAMINGSITES, d.supportStreamingSites());
 		i->setData(Qt::UserRole + COL_ONLINETV, d.supportOnlineTV());
 		i->setData(Qt::UserRole + COL_MEDIA, d.media());
-		i->setData(Qt::UserRole + COL_QUALITY, d.resolution());
 	}
 }
 
@@ -335,7 +223,6 @@ void ConfigDialog::on_add_button_clicked() {
 	i->setData(Qt::UserRole + COL_STREAMINGSITES, false);
 	i->setData(Qt::UserRole + COL_ONLINETV, false);
 	i->setData(Qt::UserRole + COL_MEDIA, Player::VideoAudio);
-	i->setData(Qt::UserRole + COL_QUALITY, -1);
 
 	table->insertItem(row, i);
 	table->setCurrentRow(row);
@@ -380,7 +267,6 @@ void ConfigDialog::on_addplayers_button_clicked() {
 			i->setData(Qt::UserRole + COL_STREAMINGSITES, default_players[n].supportStreamingSites());
 			i->setData(Qt::UserRole + COL_ONLINETV, default_players[n].supportOnlineTV());
 			i->setData(Qt::UserRole + COL_MEDIA, default_players[n].supportedMedia());
-			i->setData(Qt::UserRole + COL_QUALITY, default_players[n].preferredResolution());
 			table->addItem(i);
 		}
 	}
@@ -451,42 +337,6 @@ void ConfigDialog::on_change_font_button_clicked() {
 		default_font_edit->setText( f.toString() );
 	}
 }
-#endif
-
-#ifdef USE_YT_DL
-void ConfigDialog::setYtdlBin(const QString & path) {
-	ytdl_bin_combo->clear();
-	ytdl_bin_combo->addItem("youtube-dl", "youtube-dl");
-	ytdl_bin_combo->addItem(tr("yt-dlp (based on youtube-dl with improvements)"), "yt-dlp");
-
-	QString ytdl_bin = path;
-	if (ytdl_bin.isEmpty()) ytdl_bin = YTDL_DEFAULT_BIN;
-	QString basename = QFileInfo(ytdl_bin).baseName();
-
-	int selected = 0;
-	if (basename == "youtube-dl") {
-		selected = 0;
-		ytdl_bin_combo->setItemData(0, path);
-	}
-	else
-	if (basename == "yt-dlp") {
-		selected = 1;
-		ytdl_bin_combo->setItemData(1, path);
-	}
-	else {
-		selected = 2;
-		ytdl_bin_combo->addItem(tr("Other") + " (" + basename + ")", path);
-	}
-
-	ytdl_bin_combo->setCurrentIndex(selected);
-}
-
-QString ConfigDialog::ytdlBin() {
-	QString ytdl_bin = ytdl_bin_combo->itemData(ytdl_bin_combo->currentIndex()).toString();
-	if (ytdl_bin == YTDL_DEFAULT_BIN) ytdl_bin = ""; // Default
-	return ytdl_bin;
-}
-
 #endif
 
 #include "moc_configdialog.cpp"

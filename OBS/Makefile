@@ -3,8 +3,7 @@
 
 PACKAGE = smtube
 VERSION = 21.10.0
-#DEPENDS = debhelper (>= 5.0.0), qtbase5-dev, qt5-qmake, qtscript5-dev, qttools5-dev-tools, libqt5webkit5-dev, qt5-default | nano
-DEPENDS = debhelper (>= 5.0.0), libqt4-dev, libqtwebkit-dev
+DEPENDS = debhelper (>= 5.0.0), qtbase5-dev, qt5-qmake, qttools5-dev-tools
 
 DSC_FILE = $(PACKAGE).dsc
 DEBIAN_FILE = debian.tar.gz

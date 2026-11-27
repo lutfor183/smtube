@@ -1,5 +1,5 @@
-/*  SMTUBE2, a small YouTube browser for SMPlayer
-    Copyright (C) 2015-2021 Ricardo Villalba <ricardo@smplayer.info>
+/*  SMTube, a small YouTube browser for SMPlayer
+    Copyright (C) 2015-2026 Ricardo Villalba <ricardo@smplayer.info>
 
     This program is free software; you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -16,11 +16,14 @@
     Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 */
 
-#ifndef MAINWINDOW_H
-#define MAINWINDOW_H
+#ifndef BROWSERWINDOW_H
+#define BROWSERWINDOW_H
 
 #include <QMainWindow>
+#include <QList>
 #include <QUrl>
+
+#include "youtubeitem.h"
 
 #ifdef USE_PLAYERS
 #include "players.h"
@@ -28,17 +31,23 @@
 #include "hcplayer.h"
 #endif
 
-#ifdef USE_SITES
-#include "sites.h"
-#endif
-
-class QToolBar;
-class MyWebView;
-class QLineEdit;
-class RetrieveYoutubeUrl;
 class QAction;
+class QCompleter;
+class QLabel;
+class QLineEdit;
+class QListWidget;
+class QListWidgetItem;
+class QPushButton;
 class QSettings;
-class CodeDownloader;
+class QStringListModel;
+class QTimer;
+class QToolBar;
+class QToolButton;
+class QEvent;
+
+class ThumbnailCache;
+class VideoListDelegate;
+class YouTubeClient;
 
 class BrowserWindow : public QMainWindow
 {
@@ -49,111 +58,140 @@ public:
 	~BrowserWindow();
 
 public slots:
-	void loadUrl(const QUrl& url);
-	void loadHomePage() { loadUrl(QUrl(homePageUrl())); };
+	void loadUrl(const QUrl & url);
+	void loadHomePage() { showHome(); }
 	void search(const QString & term);
 
-#ifndef USE_QPROCESS
-signals:
-	void requestOpenUrl(const QString & url);
-
 protected slots:
-	void testOpenUrl(const QString & url);
-#endif
+	void executeSearch();
+	void onSearchTextEdited(const QString & text);
+	void onSuggestionsReady(const QString & query, const QStringList & suggestions);
+	void onSuggestionActivated(const QString & text);
 
-protected slots:
-	void adjustLocation();
-	void changeLocation();
-	void adjustTitle();
-	void setProgress(int p);
-	void finishLoading(bool);
+	void onPageReady(int kind, const YouTubePage & page, bool append);
+	void onRequestFailed(int kind, const QString & error, bool append);
 
-	void viewToolbar(bool);
-	void viewStatusbar(bool);
+	void onItemActivated(QListWidgetItem * item);
+	void onScrollChanged(int value);
+	void showContextMenu(const QPoint & pos);
 
-	void incZoom();
-	void decZoom();
+	void playSelected();
+	void playSelectedWithList();
+	void playAll();
+	void showRelated();
+	void startMix();
+	void openPlaylistItem();
 
-	void processLink(const QUrl & url );
+	void loadMore();
+	void goBack();
+	void reload();
+	void copyLink();
+	void openInBrowser();
 
-	void openWith(int player_id, const QUrl & url);
-	void openWith(const QString & player, const QUrl & url);
-
-#ifdef USE_YT_DL
-	void openWithBrowser(const QUrl & url);
-
-	void openYTUrl(QString title, QString extension, const QString & url);
-	void openYTUrl(const QString & url, int itag);
-
-	void openAudioWith(const QString & player, const QUrl & url);
-	void openYTAudioUrl(const QString & url, int itag);
-#endif
-
+	void focusSearch();
+	void showConfigDialog();
 	void showAbout();
 
-#ifdef USE_CONFIG_DIALOG
-	void showConfigDialog();
-#endif
-
-	void showErrorEmptyList();
-
-#ifdef CODEDOWNLOADER
-	void updateYTCode();
-#endif
-	void YTFailedToStart();
-
 protected:
-	QString homePageUrl();
+	bool eventFilter(QObject * object, QEvent * event);
+	void resizeEvent(QResizeEvent * event);
+
+	enum ViewMode {
+		HomeView,
+		SearchView,
+		PlaylistView,
+		MixView,
+		RelatedView
+	};
+
+	struct ViewState {
+		ViewState() : mode(HomeView), playlistMix(false) {}
+		ViewMode mode;
+		QString query;
+		QString title;
+		QString playlistId;
+		QString baseVideoId;
+		QString continuation;
+		QList<YouTubeItem> items;
+		bool playlistMix;
+	};
+
+	void setupUi();
+	void setupMenus();
 
 	void saveConfig();
 	void loadConfig();
+
+	void showHome();
+	void startSearch(const QString & query);
+	void openPlaylist(const QString & playlistId, const QString & seedVideoId = QString(), bool push_history = true);
+	void openRelated(const QString & videoId);
+	void showView(const ViewState & view, bool push_history);
+
+	void applyView();
+	void clearItems();
+	void appendItems(const QList<YouTubeItem> & items);
+	void addItem(const YouTubeItem & item);
+	void updateHeader();
+	void updateContinuationButton();
+	void updatePlaybackActions();
+	void setLoading(bool loading, const QString & message = QString());
+	void loadVisibleThumbnails();
+
+	void playItem(const YouTubeItem & item, bool with_list);
+	void playUrl(const QString & url);
+	void playQueue(int start_index);
+	QString writeQueuePlaylist(int start_index);
+	void openWith(int player_id, const QUrl & url);
+	void openWith(const QString & player, const QUrl & url);
 
 #ifdef STYLE_SWITCHING
 	void setStyle(QString style);
 #endif
 
-#ifdef USE_YT_DL
-	void fetchVideoUrl(RetrieveYoutubeUrl * ry, const QUrl & url, int player_id = Undefined);
-#endif
+	YouTubeItem selectedItem() const;
+	QString currentPageUrl() const;
 
-private:
-	enum PlayerId { Undefined = -1, WebBrowser = -2 };
+	YouTubeClient * m_client;
+	ThumbnailCache * m_thumbnails;
+	VideoListDelegate * m_delegate;
 
-	MyWebView *view;
+	QToolBar * m_toolbar;
+	QLineEdit * m_search;
+	QCompleter * m_completer;
+	QStringListModel * m_suggestModel;
+	QTimer * m_suggestTimer;
+	QString m_suggestQuery;
 
-	QToolBar *toolbar;
-	QLineEdit *location;
+	QLabel * m_header;
+	QLabel * m_details;
+	QListWidget * m_list;
+	QPushButton * m_moreButton;
 
-#ifdef USE_YT_DL
-	RetrieveYoutubeUrl * ryu;
-	RetrieveYoutubeUrl * ryua;
-	QString ytdl_bin;
-	int preferred_resolution;
-#endif
+	QAction * m_homeAction;
+	QAction * m_backAction;
+	QAction * m_reloadAction;
+	QAction * m_playAction;
+	QAction * m_playWithListAction;
+	QAction * m_playAllAction;
+	QAction * m_relatedAction;
+	QAction * m_mixAction;
+	QAction * m_copyAction;
+	QAction * m_browserAction;
+	QAction * m_toggleToolbarAct;
+	QAction * m_toggleStatusbarAct;
 
-	QAction *toggleToolbarAct;
-	QAction *toggleStatusbarAct;
-
-	QSettings * settings;
-
-	bool use_cookies;
+	QSettings * m_settings;
+	ViewState m_view;
+	QList<ViewState> m_history;
+	bool m_loading;
+	bool m_suppressReturn;
 
 #ifdef USE_PLAYERS
-	Players players;
+	Players m_players;
 #endif
-	int current_player;
-
-#ifdef USE_SITES
-	Sites sites;
-#endif
-
-#ifdef D_BUTTON
-	bool add_download_button;
-	QString external_download_url;
-#endif
-
 #ifdef STYLE_SWITCHING
-	QString default_style;
+	QString m_defaultStyle;
 #endif
 };
 

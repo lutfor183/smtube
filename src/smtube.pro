@@ -2,6 +2,11 @@ CONFIG += release
 #CONFIG += debug
 
 QT += network
+greaterThan(QT_MAJOR_VERSION, 4) {
+	QT += widgets gui
+} else {
+	QT += gui
+}
 
 #DEFINES += SMTUBE_LIB
 
@@ -10,10 +15,7 @@ QT += network
 	DEFINES += USE_PLAYERS
 	#DEFINES += D_BUTTON
 	DEFINES += STYLE_SWITCHING
-	DEFINES += CODEDOWNLOADER
-	DEFINES += USE_SITES
 	DEFINES += FONT_CHANGE
-	DEFINES += USE_YT_DL
 	DEFINES += USE_QPROCESS
 	DEFINES += ABOUT_DIALOG
 } else {
@@ -26,16 +28,7 @@ contains(DEFINES, NO_USE_PLAYERS) {
 	DEFINES -= USE_PLAYERS
 }
 
-!contains(DEFINES, USE_YT_DL) {
-	DEFINES -= USE_PLAYERS
-	DEFINES -= CODEDOWNLOADER
-}
-
-contains(DEFINES, USE_PLAYERS) {
-	DEFINES += SELECT_RESOLUTION
-}
-
-contains(DEFINES, USE_PLAYERS|D_BUTTON|STYLE_SWITCHING|USE_SITES|FONT_CHANGE) {
+contains(DEFINES, USE_PLAYERS|D_BUTTON|STYLE_SWITCHING|FONT_CHANGE) {
 	DEFINES += USE_CONFIG_DIALOG
 }
 
@@ -44,23 +37,20 @@ greaterThan(QT_MAJOR_VERSION, 4):greaterThan(QT_MINOR_VERSION, 3) {
 	DEFINES += HDPI_SUPPORT
 }
 
-isEqual(QT_MAJOR_VERSION, 5) {
-	QT += webkitwidgets widgets gui
-} else {
-	QT += webkit
-}
-
 HEADERS = links.h \
-          mywebview.h \
-          mywebpage.h \
-          mycookiejar.h \
-          supportedurls.h \
+          youtubeitem.h \
+          youtubeurl.h \
+          youtubeparser.h \
+          youtubeclient.h \
+          thumbnailcache.h \
+          videolistdelegate.h \
           browserwindow.h
 
-SOURCES = mywebview.cpp \
-          mywebpage.cpp \
-          mycookiejar.cpp \
-          supportedurls.cpp \
+SOURCES = youtubeurl.cpp \
+          youtubeparser.cpp \
+          youtubeclient.cpp \
+          thumbnailcache.cpp \
+          videolistdelegate.cpp \
           browserwindow.cpp
 
 RESOURCES = smtube_icons.qrc
@@ -77,20 +67,9 @@ contains(DEFINES, USE_PLAYERS) {
 	HEADERS += hcplayer.h
 }
 
-contains(DEFINES, USE_SITES) {
-	HEADERS += sites.h sitedialog.h
-	SOURCES += sites.cpp sitedialog.cpp
-	FORMS += sitedialog.ui
-}
-
 contains( DEFINES, HDPI_SUPPORT ) {
 	HEADERS += hdpisupport.h
 	SOURCES += hdpisupport.cpp
-}
-
-contains( DEFINES, CODEDOWNLOADER ) {
-	HEADERS += codedownloader.h
-	SOURCES += codedownloader.cpp
 }
 
 contains(DEFINES, USE_CONFIG_DIALOG) {
@@ -101,22 +80,6 @@ contains(DEFINES, USE_CONFIG_DIALOG) {
 	contains(DEFINES, USE_PLAYERS) {
 		HEADERS += myscroller.h lineedit_with_icon.h filechooser.h playerdialog.h
 		SOURCES += myscroller.cpp lineedit_with_icon.cpp filechooser.cpp playerdialog.cpp
-	}
-}
-
-contains(DEFINES, USE_YT_DL) {
-	HEADERS += retrieveyoutubeurl.h
-	SOURCES += retrieveyoutubeurl.cpp
-
-	isEqual(QT_MAJOR_VERSION, 4) {
-		HEADERS += qt-json/json.h
-		SOURCES += qt-json/json.cpp
-	}
-
-	win32 {
-		!contains( DEFINES, PORTABLE_APP ) {
-			DEFINES += YT_BIN_ON_CONFIG_DIR
-		}
 	}
 }
 
