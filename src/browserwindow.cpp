@@ -566,6 +566,8 @@ void BrowserWindow::refreshHome(bool force) {
 
 	m_home_refreshing = true;
 	m_home_query = interest;
+	m_profile->markRefreshAttempt(QDateTime::currentSecsSinceEpoch());
+	m_profile->save();
 	setLoading(true, tr("Updating your home page..."));
 	m_client->loadHome(interest);
 }

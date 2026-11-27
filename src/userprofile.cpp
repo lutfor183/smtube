@@ -73,9 +73,11 @@ QString dedupeKey(const YouTubeItem & item) {
 }
 
 const qint64 UserProfile::kHomeTtlSeconds;
+const qint64 UserProfile::kRefreshRetrySeconds;
 
 UserProfile::UserProfile(const QString & path)
 	: m_path(path)
+	, m_last_attempt(0)
 {
 }
 
@@ -92,6 +94,7 @@ bool UserProfile::load() {
 	QJsonObject root = doc.object();
 	if (root.value("version").toInt() != 1) return false;
 
+	m_last_attempt = qint64(root.value("last_attempt").toDouble());
 	m_searches.clear();
 	const QJsonArray searches = root.value("searches").toArray();
 	for (int i = 0; i < searches.count() && m_searches.count() < kMaxSearches; i++) {
@@ -150,6 +153,7 @@ bool UserProfile::save() const {
 
 	QJsonObject root;
 	root.insert("version", 1);
+	root.insert("last_attempt", double(m_last_attempt));
 	root.insert("searches", searches);
 	root.insert("played", played);
 	root.insert("sections", sections);
@@ -202,6 +206,10 @@ void UserProfile::recordPlayed(const YouTubeItem & item) {
 	while (m_played.count() > kMaxPlayed) m_played.removeLast();
 }
 
+void UserProfile::markRefreshAttempt(qint64 now) {
+	m_last_attempt = now;
+}
+
 void UserProfile::recordResults(const QString & query, const QList<YouTubeItem> & items) {
 	QString q = query.trimmed();
 	if (q.isEmpty()) return;
@@ -248,6 +256,8 @@ QString UserProfile::topInterest() const {
 bool UserProfile::needsRefresh(qint64 now) const {
 	QString interest = topInterest();
 	if (interest.isEmpty()) return false;
+
+	if (m_last_attempt > 0 && (now - m_last_attempt) < kRefreshRetrySeconds) return false;
 
 	QString key = sectionKey(interest);
 	if (!m_sections.contains(key)) return true;

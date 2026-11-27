@@ -56,6 +56,9 @@ int main(int argc, char ** argv) {
 	qint64 now = QDateTime::currentSecsSinceEpoch();
 	CHECK(!profile.needsRefresh(now), "fresh home cache is not refreshed");
 	CHECK(profile.needsRefresh(now + UserProfile::kHomeTtlSeconds + 1), "stale home cache is refreshed");
+	profile.markRefreshAttempt(now + UserProfile::kHomeTtlSeconds + 2);
+	CHECK(!profile.needsRefresh(now + UserProfile::kHomeTtlSeconds + 3), "failed refresh is backed off");
+	CHECK(profile.needsRefresh(now + UserProfile::kHomeTtlSeconds + UserProfile::kRefreshRetrySeconds + 3), "refresh retry after backoff");
 
 	QList<YouTubeItem> home = profile.homeItems();
 	CHECK(home.count() == 3, "home items are deduplicated");

@@ -124,8 +124,9 @@ The home page merges "Recently played" items and results from the three most
 recent interests. It loads from disk immediately and does not contact YouTube
 unless the top interest's cached section is older than 12 hours. In that case
 it makes **one** search request when Home is opened; there is no polling or
-background refresh. `F5` forces a refresh. If the request fails, the cached home
-page stays visible.
+background refresh. `F5` forces a refresh. A failed refresh is backed off for
+30 minutes so opening Home repeatedly in a bad network does not retry-storm
+YouTube, and the cached home page stays visible.
 
 Autocomplete merges matching recent searches with YouTube's suggestions, so
 common past queries appear instantly without an extra request.
@@ -292,8 +293,10 @@ not answer.
 * Timeout: "The request timed out" after about 14-15 s.
 * Repeated-search RSS growth: about 5-10 MB after six searches (bounded
   thumbnail cache; no unbounded result cache).
-* Personalized home from cache: 41 items displayed in under 1 ms in the GUI
-  test, with no refresh request because the cached top interest was fresh.
+* Personalized home from cache: 38-43 items displayed in about 0-1 ms in the
+  GUI test. `strace` recorded **zero** internet connections when opening the
+  fresh Home page; a stale profile triggered one refresh request and failed
+  refreshes are throttled for 30 minutes.
 * Idle home window: about 39 MB RSS under Qt's offscreen platform; a loaded
   search was about 51 MB. No child browser processes were started.
 * The stripped executable is about 467 KB; all Qt libraries are shared system

@@ -27,6 +27,7 @@ public:
 	void recordSearch(const QString & query);
 	void recordPlayed(const YouTubeItem & item);
 	void recordResults(const QString & query, const QList<YouTubeItem> & items);
+	void markRefreshAttempt(qint64 now);
 
 	QStringList recentSearches(int max = 20) const;
 	QStringList suggestQueries(const QString & prefix, int max = 5) const;
@@ -35,6 +36,7 @@ public:
 	QList<YouTubeItem> homeItems(int max = 60) const;
 
 	static const qint64 kHomeTtlSeconds = 12 * 3600;
+	static const qint64 kRefreshRetrySeconds = 30 * 60;
 
 private:
 	struct Section {
@@ -48,6 +50,7 @@ private:
 	QStringList m_searches;
 	QList<YouTubeItem> m_played;
 	QHash<QString, Section> m_sections;
+	qint64 m_last_attempt;
 };
 
 #endif
