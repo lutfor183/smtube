@@ -111,6 +111,28 @@ from `lockupViewModel` entries. Additional Mix entries are obtained by
 re-requesting `next` with the last known video as the new seed and merging only
 new ids.
 
+## Personalised home page
+
+SMTube keeps a small local profile at `~/.config/smtube/profile.json` (or the
+configured config directory). It records:
+
+* recent search terms, most recent first, deduplicated;
+* the first page of results for each recent search;
+* recently played video metadata.
+
+The home page merges "Recently played" items and results from the three most
+recent interests. It loads from disk immediately and does not contact YouTube
+unless the top interest's cached section is older than 12 hours. In that case
+it makes **one** search request when Home is opened; there is no polling or
+background refresh. `F5` forces a refresh. If the request fails, the cached home
+page stays visible.
+
+Autocomplete merges matching recent searches with YouTube's suggestions, so
+common past queries appear instantly without an extra request.
+
+Delete `profile.json` to reset personalisation. No account, login or cookie is
+used; this is local behaviour based only on your usage of this application.
+
 ## Behaviour
 
 ### Search and autocomplete
@@ -183,7 +205,7 @@ Mix cannot be loaded.
 
 A Linux x86_64 build is attached to the fork release:
 
-<https://github.com/lutfor183/smtube/releases/tag/native-2026.11.27>
+<https://github.com/lutfor183/smtube/releases>
 
 ## Build on Ubuntu / Zorin OS
 
@@ -240,6 +262,8 @@ tests/run-tests.sh
 
 This builds and runs:
 
+* `tests/profile_test.cpp` - local interest profile, home merge/dedupe, reason
+  labels, TTL and JSON persistence (no network).
 * `tests/parser_test.cpp` - URL parsing, suggestion JSON/JSONP, search,
   playlist, Mix and continuation fixtures (no network).
 * `tests/youtube_cli.cpp` - live autocomplete, search, paging, non-English
@@ -268,6 +292,8 @@ not answer.
 * Timeout: "The request timed out" after about 14-15 s.
 * Repeated-search RSS growth: about 5-10 MB after six searches (bounded
   thumbnail cache; no unbounded result cache).
+* Personalized home from cache: 41 items displayed in under 1 ms in the GUI
+  test, with no refresh request because the cached top interest was fresh.
 * Idle home window: about 39 MB RSS under Qt's offscreen platform; a loaded
   search was about 51 MB. No child browser processes were started.
 * The stripped executable is about 467 KB; all Qt libraries are shared system
@@ -298,6 +324,11 @@ desktop.
 * Some search results omit duration, views or upload date (for example live
   streams); the UI simply omits those fields.
 * Thumbnails are memory-only and are not persisted across restarts.
+* Home recommendations are derived from local search history and cached result
+  pages, not from a signed-in YouTube recommendation model. A section can be up
+  to 12 hours old; `F5` refreshes it with one request.
+* Home caches the first result page for each recent interest, so it is a
+  lightweight approximation of YouTube's home feed, not a complete replica.
 * The new UI strings are not yet translated. Existing translations continue to
   apply to unchanged strings.
 * The old WebKit/Tonvid sources and the in-app yt-dlp/CodeDownloader fallback
@@ -314,7 +345,9 @@ Added:
 * `src/youtubeparser.h`, `src/youtubeparser.cpp`
 * `src/youtubeclient.h`, `src/youtubeclient.cpp`
 * `src/thumbnailcache.h`, `src/thumbnailcache.cpp`
+* `src/userprofile.h`, `src/userprofile.cpp`
 * `src/videolistdelegate.h`, `src/videolistdelegate.cpp`
+* `tests/profile_test.cpp`, `tests/profile_test.pro`
 * `tests/parser_test.cpp`, `tests/parser_test.pro`
 * `tests/youtube_cli.cpp`, `tests/youtube_cli.pro`
 * `tests/gui_test.cpp`, `tests/gui_test.pro`

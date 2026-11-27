@@ -46,6 +46,7 @@ class QToolButton;
 class QEvent;
 
 class ThumbnailCache;
+class UserProfile;
 class VideoListDelegate;
 class YouTubeClient;
 
@@ -124,6 +125,7 @@ protected:
 
 	void showHome();
 	void startSearch(const QString & query);
+	void refreshHome(bool force = false);
 	void openPlaylist(const QString & playlistId, const QString & seedVideoId = QString(), bool push_history = true);
 	void openRelated(const QString & videoId);
 	void showView(const ViewState & view, bool push_history);
@@ -153,6 +155,7 @@ protected:
 	QString currentPageUrl() const;
 
 	YouTubeClient * m_client;
+	UserProfile * m_profile;
 	ThumbnailCache * m_thumbnails;
 	VideoListDelegate * m_delegate;
 
@@ -182,10 +185,12 @@ protected:
 	QAction * m_toggleStatusbarAct;
 
 	QSettings * m_settings;
+	QString m_home_query;
 	ViewState m_view;
 	QList<ViewState> m_history;
 	bool m_loading;
 	bool m_suppressReturn;
+	bool m_home_refreshing;
 
 #ifdef USE_PLAYERS
 	Players m_players;

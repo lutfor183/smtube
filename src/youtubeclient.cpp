@@ -248,6 +248,16 @@ void YouTubeClient::loadRelated(const QString & videoId, const QString & continu
 	sendContent(RelatedRequest, "next", payload, append);
 }
 
+void YouTubeClient::loadHome(const QString & query) {
+	QString q = query.trimmed();
+	if (q.isEmpty()) return;
+
+	QJsonObject payload;
+	payload.insert("context", context());
+	payload.insert("query", q);
+	sendContent(HomeRequest, "search", payload, false);
+}
+
 void YouTubeClient::sendContent(int kind, const QString & endpoint, const QJsonObject & payload, bool append, const QString & playlistId) {
 	cancelContent();
 	m_contentPlaylistId = playlistId;
@@ -294,6 +304,7 @@ void YouTubeClient::handleContentReply(QNetworkReply * reply, int kind, bool app
 	YouTubePage page;
 	switch (kind) {
 	case SearchRequest:
+	case HomeRequest:
 		page = YouTubeParser::parseSearch(root);
 		break;
 	case PlaylistRequest:

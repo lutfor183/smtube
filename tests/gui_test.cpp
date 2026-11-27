@@ -340,6 +340,27 @@ int main(int argc, char ** argv) {
 	out << "after back: " << summarize(list) << " | " << header->text() << "\n";
 	if (!went_back) failures++;
 
+	out << "== personalized home ==\n";
+	QElapsedTimer home_timer;
+	home_timer.start();
+	window.loadHomePage();
+	bool got_home = waitUntil([&]() { return header->text() == "For you" && list->count() > 0; }, 5000);
+	out << "home: " << summarize(list) << " | " << header->text()
+	    << " | " << home_timer.elapsed() << " ms\n";
+	if (!got_home) failures++;
+	bool has_reason = false;
+	for (int i = 0; i < list->count(); i++) {
+		QString meta = list->item(i)->data(VideoListDelegate::MetaRole).toString();
+		if (meta.contains("Because you searched") || meta.contains("Recently played")) {
+			has_reason = true;
+			break;
+		}
+	}
+	if (!has_reason) {
+		out << "FAIL: home items have no personalization reason\n";
+		failures++;
+	}
+
 	out << "== repeated searches / memory ==\n";
 	qint64 rss_before = rssKb();
 	const char * queries[] = { "music", "cricket highlights", "news", "guitar", "cooking", "music" };

@@ -9,7 +9,13 @@ QMAKE="${QMAKE:-qmake}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="$ROOT/tests/.build"
 rm -rf "$BUILD"
-mkdir -p "$BUILD/parser" "$BUILD/cli" "$BUILD/gui"
+mkdir -p "$BUILD/parser" "$BUILD/cli" "$BUILD/gui" "$BUILD/profile"
+
+echo "== profile tests =="
+cd "$BUILD/profile"
+"$QMAKE" "$ROOT/tests/profile_test.pro" >/dev/null
+make -j"$(nproc 2>/dev/null || echo 2)" >/dev/null
+./profile_test
 
 echo "== parser tests =="
 cd "$BUILD/parser"

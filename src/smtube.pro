@@ -43,6 +43,7 @@ HEADERS = links.h \
           youtubeparser.h \
           youtubeclient.h \
           thumbnailcache.h \
+          userprofile.h \
           videolistdelegate.h \
           browserwindow.h
 
@@ -50,6 +51,7 @@ SOURCES = youtubeurl.cpp \
           youtubeparser.cpp \
           youtubeclient.cpp \
           thumbnailcache.cpp \
+          userprofile.cpp \
           videolistdelegate.cpp \
           browserwindow.cpp
 

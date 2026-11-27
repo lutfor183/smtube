@@ -29,6 +29,7 @@ public:
 	QString views;
 	QString published;
 	QString extra;
+	QString reason;
 	QString thumbnailUrl;
 
 	bool isValid() const { return !title.isEmpty() && (!videoId.isEmpty() || kind == Playlist); }

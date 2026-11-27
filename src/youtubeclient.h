@@ -30,7 +30,8 @@ public:
 		SearchRequest,
 		PlaylistRequest,
 		MixRequest,
-		RelatedRequest
+		RelatedRequest,
+		HomeRequest
 	};
 
 	explicit YouTubeClient(QObject * parent = 0);
@@ -41,6 +42,7 @@ public:
 	void loadPlaylist(const QString & playlistId, const QString & continuation = QString(), bool append = false);
 	void loadMix(const QString & playlistId, const QString & videoId, bool append = false);
 	void loadRelated(const QString & videoId, const QString & continuation = QString(), bool append = false);
+	void loadHome(const QString & query);
 
 	void cancelContent();
 	void cancelSuggest();

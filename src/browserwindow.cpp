@@ -21,6 +21,7 @@
 #include "youtubeclient.h"
 #include "youtubeparser.h"
 #include "youtubeurl.h"
+#include "userprofile.h"
 #include "thumbnailcache.h"
 #include "videolistdelegate.h"
 #include "links.h"
@@ -40,6 +41,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QCompleter>
+#include <QDateTime>
 #include <QDir>
 #include <QDesktopServices>
 #include <QEvent>
@@ -83,6 +85,7 @@ QString itemKey(const YouTubeItem & item) {
 BrowserWindow::BrowserWindow(const QString & config_path, QWidget * parent, Qt::WindowFlags flags)
 	: QMainWindow(parent, flags)
 	, m_client(0)
+	, m_profile(0)
 	, m_thumbnails(0)
 	, m_delegate(0)
 	, m_toolbar(0)
@@ -97,11 +100,14 @@ BrowserWindow::BrowserWindow(const QString & config_path, QWidget * parent, Qt::
 	, m_settings(0)
 	, m_loading(false)
 	, m_suppressReturn(false)
+	, m_home_refreshing(false)
 {
 	setWindowTitle("SMTube");
 	setWindowIcon(QPixmap(":/icons/smtube.png"));
 
 	m_settings = new QSettings(config_path + "/smtube2.ini", QSettings::IniFormat, this);
+	m_profile = new UserProfile(config_path + "/profile.json");
+	m_profile->load();
 
 	QNetworkProxyFactory::setUseSystemConfiguration(true);
 
@@ -129,6 +135,11 @@ BrowserWindow::BrowserWindow(const QString & config_path, QWidget * parent, Qt::
 
 BrowserWindow::~BrowserWindow() {
 	saveConfig();
+	if (m_profile) {
+		m_profile->save();
+		delete m_profile;
+		m_profile = 0;
+	}
 }
 
 void BrowserWindow::setupUi() {
@@ -354,6 +365,12 @@ void BrowserWindow::onSearchTextEdited(const QString & text) {
 		return;
 	}
 
+	QStringList local;
+	if (m_profile) local = m_profile->suggestQueries(m_suggestQuery, 5);
+	if (!local.isEmpty() && m_suggestModel) {
+		m_suggestModel->setStringList(local);
+		if (m_search->hasFocus()) m_completer->complete();
+	}
 	m_suggestTimer->start();
 }
 
@@ -361,8 +378,15 @@ void BrowserWindow::onSuggestionsReady(const QString & query, const QStringList 
 	if (m_search->text().trimmed() != query) return;
 	if (!m_suggestModel) return;
 
-	m_suggestModel->setStringList(suggestions);
-	if (suggestions.isEmpty() || !m_search->hasFocus()) {
+	QStringList merged;
+	if (m_profile) merged = m_profile->suggestQueries(query, 5);
+	for (int i = 0; i < suggestions.count(); i++) {
+		if (!merged.contains(suggestions.at(i), Qt::CaseInsensitive)) merged << suggestions.at(i);
+	}
+	while (merged.count() > 15) merged.removeLast();
+
+	m_suggestModel->setStringList(merged);
+	if (merged.isEmpty() || !m_search->hasFocus()) {
 		if (m_completer && m_completer->popup()) m_completer->popup()->hide();
 		return;
 	}
@@ -420,6 +444,11 @@ void BrowserWindow::startSearch(const QString & query) {
 	m_client->cancelSuggest();
 	if (m_completer && m_completer->popup()) m_completer->popup()->hide();
 	m_suggestModel->setStringList(QStringList());
+
+	if (m_profile) {
+		m_profile->recordSearch(q);
+		m_profile->save();
+	}
 
 	ViewState view;
 	view.mode = SearchView;
@@ -512,12 +541,37 @@ void BrowserWindow::openRelated(const QString & videoId) {
 }
 
 void BrowserWindow::showHome() {
+	if (m_view.mode == HomeView) {
+		refreshHome(false);
+		focusSearch();
+		return;
+	}
+
 	ViewState view;
+	view.mode = HomeView;
+	view.title = tr("For you");
+	if (m_profile) view.items = m_profile->homeItems(60);
 	showView(view, true);
+	refreshHome(false);
 	focusSearch();
 }
 
+void BrowserWindow::refreshHome(bool force) {
+	if (m_home_refreshing || !m_profile) return;
+	if (m_view.mode != HomeView) return;
+
+	QString interest = m_profile->topInterest();
+	if (interest.isEmpty()) return;
+	if (!force && !m_profile->needsRefresh(QDateTime::currentSecsSinceEpoch())) return;
+
+	m_home_refreshing = true;
+	m_home_query = interest;
+	setLoading(true, tr("Updating your home page..."));
+	m_client->loadHome(interest);
+}
+
 void BrowserWindow::showView(const ViewState & view, bool push_history) {
+	m_home_refreshing = false;
 	m_client->cancelContent();
 	m_client->cancelSuggest();
 	m_suggestTimer->stop();
@@ -572,6 +626,7 @@ void BrowserWindow::addItem(const YouTubeItem & item) {
 	if (!item.views.isEmpty()) meta << item.views;
 	if (!item.published.isEmpty()) meta << item.published;
 	if (!item.extra.isEmpty()) meta << item.extra;
+	if (!item.reason.isEmpty()) meta << item.reason;
 	list_item->setData(VideoListDelegate::MetaRole, meta.join("  •  "));
 	list_item->setData(VideoListDelegate::ThumbKeyRole, item.thumbnailKey());
 	list_item->setData(VideoListDelegate::ThumbUrlRole, item.thumbnailUrl);
@@ -626,8 +681,28 @@ void BrowserWindow::onPageReady(int kind, const YouTubePage & page, bool append)
 	case YouTubeClient::PlaylistRequest: expected = PlaylistView; break;
 	case YouTubeClient::MixRequest: expected = MixView; break;
 	case YouTubeClient::RelatedRequest: expected = RelatedView; break;
+	case YouTubeClient::HomeRequest: expected = HomeView; break;
 	}
 	if (m_view.mode != expected) return;
+
+	if (kind == YouTubeClient::HomeRequest) {
+		if (m_profile) {
+			m_profile->recordResults(m_home_query, page.items);
+			m_profile->save();
+			m_view.items = m_profile->homeItems(60);
+		}
+		m_home_refreshing = false;
+		m_view.title = tr("For you");
+		clearItems();
+		for (int i = 0; i < m_view.items.count(); i++) addItem(m_view.items.at(i));
+		setLoading(false);
+		updateHeader();
+		updateContinuationButton();
+		updatePlaybackActions();
+		statusBar()->showMessage(tr("Home page updated."), 3000);
+		QTimer::singleShot(0, this, &BrowserWindow::loadVisibleThumbnails);
+		return;
+	}
 
 	if (!append) {
 		m_view.items.clear();
@@ -652,6 +727,11 @@ void BrowserWindow::onPageReady(int kind, const YouTubePage & page, bool append)
 
 	m_view.continuation = page.continuation;
 	setLoading(false);
+
+	if (!append && kind == YouTubeClient::SearchRequest && m_profile) {
+		m_profile->recordResults(m_view.query, page.items);
+		m_profile->save();
+	}
 
 	updateHeader();
 	updateContinuationButton();
@@ -688,8 +768,16 @@ void BrowserWindow::onRequestFailed(int kind, const QString & error, bool append
 	case YouTubeClient::PlaylistRequest: expected = PlaylistView; break;
 	case YouTubeClient::MixRequest: expected = MixView; break;
 	case YouTubeClient::RelatedRequest: expected = RelatedView; break;
+	case YouTubeClient::HomeRequest: expected = HomeView; break;
 	}
 	if (m_view.mode != expected) return;
+
+	if (kind == YouTubeClient::HomeRequest) {
+		m_home_refreshing = false;
+		setLoading(false);
+		statusBar()->showMessage(tr("Could not update the home page: %1").arg(error), 8000);
+		return;
+	}
 
 	setLoading(false);
 	if (append) {
@@ -708,9 +796,19 @@ void BrowserWindow::updateHeader() {
 
 	switch (m_view.mode) {
 	case HomeView:
-		title = tr("SMTube");
-		details = tr("Search YouTube or paste a video, playlist or Mix URL.\n"
-		             "Ctrl+L: search   Enter: play   Down: results   Esc: close suggestions");
+		if (!m_view.items.isEmpty()) {
+			title = tr("For you");
+			QStringList interests = m_profile ? m_profile->recentSearches(3) : QStringList();
+			if (!interests.isEmpty()) {
+				details = tr("Based on: %1   •   F5 to refresh").arg(interests.join(", "));
+			} else {
+				details = tr("%1 recommendations   •   F5 to refresh").arg(count);
+			}
+		} else {
+			title = tr("SMTube");
+			details = tr("Search YouTube or paste a video, playlist or Mix URL.\n"
+			             "Ctrl+L: search   Enter: play   Down: results   Esc: close suggestions");
+		}
 		break;
 	case SearchView:
 		title = m_view.title;
@@ -873,6 +971,16 @@ QString BrowserWindow::writeQueuePlaylist(int start_index) {
 }
 
 void BrowserWindow::playQueue(int start_index) {
+	if (m_profile) {
+		for (int i = qMax(start_index, 0); i < m_view.items.count(); i++) {
+			if (m_view.items.at(i).kind == YouTubeItem::Video) {
+				m_profile->recordPlayed(m_view.items.at(i));
+				m_profile->save();
+				break;
+			}
+		}
+	}
+
 	QString path = writeQueuePlaylist(start_index);
 	if (path.isEmpty()) {
 		statusBar()->showMessage(tr("There are no playable entries in this list."), 8000);
@@ -905,6 +1013,10 @@ void BrowserWindow::playItem(const YouTubeItem & item, bool with_list) {
 	if (item.kind != YouTubeItem::Video) return;
 	QString url = item.videoUrl(with_list);
 	if (url.isEmpty()) return;
+	if (m_profile) {
+		m_profile->recordPlayed(item);
+		m_profile->save();
+	}
 	playUrl(url);
 }
 
@@ -1033,7 +1145,7 @@ void BrowserWindow::goBack() {
 
 void BrowserWindow::reload() {
 	if (m_view.mode == HomeView) {
-		focusSearch();
+		refreshHome(true);
 		return;
 	}
 
